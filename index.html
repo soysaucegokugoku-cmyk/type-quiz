@@ -490,6 +490,57 @@
   /* 穴にアイコンがはまったときの動き */
   .snap { animation: snap .28s ease-out; }
   @keyframes snap { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+  /* ===== 画面の高さが低いスマホ用（アドレスバーなどで表示できる高さが減るため） =====
+     #app を頭に付けて、ほかの指定より優先させている */
+  @media (max-height: 760px) {
+    #app { padding-top: 8px; padding-bottom: 8px; }
+    /* 上のバーとランプ */
+    #app .topbar { margin-bottom: 4px; }
+    #app .topbar button { padding: 3px 10px 3px 7px; font-size: 12px; }
+    #app .lamps-row { margin-bottom: 4px; min-height: 20px; }
+    #app .lamps i { width: 13px; height: 13px; }
+    /* 問題カード */
+    #app .qbody { padding: 8px 10px 10px; }
+    #app .side-badge { padding: 3px 10px 3px 7px; font-size: 12px; }
+    #app .side-badge svg { width: 15px; height: 15px; }
+    #app .qtext { font-size: 15px; line-height: 1.4; margin: 4px 0 2px; }
+    #app .qsubject { margin: 2px 0 0; gap: 8px; }
+    #app .qsubject .icon { width: 38px; height: 38px; }
+    #app .qsubject .tname { font-size: 19px; }
+    #app .sub-type .icon, #app .move .icon { width: 36px; height: 36px; }
+    #app .move { margin: 0 0 6px; font-size: 16px; }
+    #app .flow-arrow { width: 22px; height: 24px; }
+    #app .flow { margin: 0 0 2px; }
+    /* 穴（小さい穴の問題はそのまま） */
+    #app #q-holes > .hole, #app .hgroups:not(.compact) .hole { width: 54px; height: 60px; }
+    #app #q-holes > .hole .chip .icon, #app .hgroups:not(.compact) .hole .chip .icon { width: 36px; height: 36px; }
+    #app .hrow .blabel { min-height: 60px; }
+    #app .hgroups.compact .blabel { min-height: 54px; }
+    #app .hrow:has(.none) .blabel { min-height: 30px; }
+    #app .hgroups { gap: 6px; }
+    #app .choices { gap: 6px; }
+    #app .choice { padding: 8px 0; font-size: 19px; }
+    /* 答え合わせのあと */
+    #app .answer-box { margin-top: 8px; padding-top: 6px; }
+    #app .answer-box .verdict { font-size: 18px; margin-bottom: 4px; }
+    /* アイコン一覧とボタン */
+    #app .palette { padding-top: 6px; gap: 3px 2px; }
+    #app .palette .chip .icon { width: 34px; height: 34px; }
+    #app .palette .chip .label { font-size: 9.5px; margin-top: 1px; }
+    #app .actions { margin-top: 8px; }
+    #app .main-btn { padding: 10px; font-size: 16px; }
+    /* タイトル画面 */
+    #app h1 { margin: 6px 0 2px; font-size: 22px; }
+    #app .lead { margin-bottom: 10px; }
+    #app .level-tabs { margin-bottom: 8px; }
+    #app .level-btn { padding: 8px 12px; margin-bottom: 6px; }
+    #app .level-btn .lv-title { font-size: 15px; margin: 2px 0; }
+    #app .level-btn .lv-desc { font-size: 11.5px; line-height: 1.45; }
+    /* 結果画面 */
+    #app .stars svg { width: 52px; height: 52px; }
+    #app .result-score { font-size: 40px; }
+  }
 </style>
 </head>
 <body>
