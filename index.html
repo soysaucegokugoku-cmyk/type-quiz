@@ -492,6 +492,11 @@
   /* LV11・MAX：アイコン一覧のタイプ名を出さない（ここまで来たら色と記号で分かるので、高さを節約） */
   body.no-labels .palette .chip .label { display: none; }
   body.no-labels .palette { row-gap: 6px; }
+  /* MAX：仕分けボードに置いたアイコンもタイプ名なし。段を低くする */
+  body.no-labels .bdrop .chip .label { display: none; }
+  body.no-labels .bdrop .chip { width: 34px; }
+  body.no-labels.board-mode .brow { min-height: 38px; }
+  body.no-labels .bslot { width: 34px; height: 32px; }
 
 
   /* 穴にアイコンがはまったときの動き */
