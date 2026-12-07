@@ -817,7 +817,7 @@ const TEMPLATES = {
       multOf: prod,
       dual: [a, b],
       key: `dualResist:${a}:${b}`,
-      // 答えない段（×4・×2）。答える前は空いた丸、答え合わせのあとに正解を表示する
+      // 答えない段（×4・×2）。弱点は最初から表示しておく（ヒント兼、相性表の全体像）
       reveal: [
         { m: 4, answers: ALL_IDS.filter(x => prod(x) === 4) },
         { m: 2, answers: ALL_IDS.filter(x => prod(x) === 2) },
@@ -922,7 +922,7 @@ const LEVELS = [
   { name: "LV8", group: "複合こうげき", title: "複合タイプは かけ算で決まる", desc: "2つのタイプを持つ相手には、それぞれの倍率をかけ算するだけ。「×2 × ×2 = 4倍」！ タイプごとの倍率を見ながら、ボタンで答えよう。", templates: ["dualMult"], breakdown: true },
   { name: "LV9", group: "複合こうげき", title: "頭の中で かけ算してみよう", desc: "技は 複合タイプの相手に何倍？ 今度はタイプごとの倍率が出ないよ。1つずつ思い出して、頭の中でかけ算しよう。", templates: ["dualMult"] },
   { name: "LV10", group: "複合こうげき", title: "4倍弱点を見抜こう", desc: "複合タイプの相手に 4倍で効く技はどれ？ ×2 の技はヒントで入っているよ。両方のタイプに抜群な技を探そう！", templates: ["dualWeak"], holeGroups: [4] },
-  { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。答え合わせのあとは ×4・×2 の弱点も見られるよ。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
+  { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。×4・×2 の弱点は最初から入っているので、相性表の全体を見ながら考えよう。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
   { name: "LV MAX", group: "複合ぼうぎょ", title: "腕試し！ 全部の相性を仕分けよう", desc: "複合タイプの相手に、技を ×4・×2・×½・×¼・×0 へ全部仕分ける最難関。クリアできたら相性マスター！（試作中）", templates: ["dualAll"], board: [4, 2, 0.5, 0.25, 0], questions: 10, noLabels: true }, // MAXの問題数は保留中（いまは10問のまま）
 ];
 const DEFAULT_QUESTIONS = 5;   // 1回のプレイの問題数（レベルに questions があればそちらを使う）
@@ -1185,7 +1185,7 @@ function renderHoles() {
     $("q-holes").innerHTML = groupHTML(q.groups[0]);
   } else {
     // 答えが多い問題（7つより多い）と、枠が3つある問題は、穴を小さくして1行に多く並べる
-    $("q-holes").innerHTML = `<div class="hgroups${q.answers.length > 7 || q.groups.length >= 3 ? " compact" : ""}">` + revealHTML(q, state.checked) + q.groups.map(g =>
+    $("q-holes").innerHTML = `<div class="hgroups${q.answers.length > 7 || q.groups.length >= 3 ? " compact" : ""}">` + revealHTML(q, true) + q.groups.map(g =>
       `<div class="hrow"><div class="blabel m-${mkey(g.m)}">${MULT_LABEL[g.m]}</div><div class="holes">${groupHTML(g)}</div></div>`
     ).join("") + `</div>`;
   }
@@ -1208,7 +1208,7 @@ function revealHTML(q, show) {
     `<span class="rgroup"><span class="rlabel m-${mkey(g.m)}">${MULT_LABEL[g.m]}</span>` +
     (g.answers.length
       ? g.answers.map((id, i) => show
-          ? `<span class="rchip pop" style="animation-delay:${i * 80}ms" title="${TYPE[id].name}">${iconSVG(id)}</span>`
+          ? `<span class="rchip" title="${TYPE[id].name}">${iconSVG(id)}</span>`
           : `<span class="rslot"></span>`).join("")
       : `<span class="rnone">なし</span>`) +
     `</span>`
@@ -1427,9 +1427,6 @@ function checkAnswer() {
     return;
   }
   let allOk = true;
-  // 答えない段（×4・×2）に正解を出す
-  const rr = $("q-holes").querySelector(".reveal-row");
-  if (rr) rr.outerHTML = revealHTML(q, true);
   // 穴ごとに：その枠の答えに入っていれば○
   state.slots.forEach((id, i) => {
     const ok = groupOfSlot(q, i).answers.includes(id);
