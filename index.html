@@ -1220,9 +1220,12 @@ const MULT_ORDER = [4, 2, 0.5, 0.25, 0];
 const sortByMult = (ids, multOf) => [...ids].sort((a, b) =>
   (MULT_ORDER.indexOf(multOf(a)) - MULT_ORDER.indexOf(multOf(b))) || (ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
 
+// ヒントとして画面に見えているタイプ（最初から入っている穴＋LV11の ×4・×2 の段）
+const hintTypes = () => [...state.q.prefilled, ...(state.q.reveal || []).flatMap(g => g.answers)];
+
 function placedTypes() {
   if (state.board) return Object.values(state.board).flat();
-  return [...state.slots.filter(Boolean), ...state.q.prefilled];
+  return [...state.slots.filter(Boolean), ...hintTypes()];
 }
 
 function renderPalette() {
@@ -1258,7 +1261,7 @@ document.addEventListener("pointerdown", e => {
   if (!chip || chip.classList.contains("static")) return;
   if (!$("screen-quiz").classList.contains("active")) return;
   const type = chip.dataset.type;
-  if (state.q.prefilled.includes(type)) return;
+  if (hintTypes().includes(type)) return;   // ヒントとして見えているタイプはつかめない
 
   // source: どこから持ち上げたか（穴の番号 / ボードの倍率 / null=パレットの未使用）
   // パレットから「すでに置いてあるタイプ」をつかんだら、置いてある場所から動かす扱い
