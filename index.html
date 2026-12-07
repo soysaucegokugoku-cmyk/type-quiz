@@ -94,9 +94,11 @@
 
   /* クイズ画面 */
   .topbar {
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 13px; color: var(--sub); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px; position: relative;
+    font-size: 13px; color: var(--sub); margin-bottom: 10px; min-height: 32px;
   }
+  #q-level { width: 82px; text-align: right; font-weight: bold; }   /* 左の「やめる」と同じ幅で、ランプを中央に */
+  .topbar .lamps { flex: 1; justify-content: center; min-width: 0; }
   .topbar button {
     display: inline-flex; align-items: center; gap: 4px;
     background: var(--card); border: 2px solid var(--line); border-radius: 999px;
@@ -469,7 +471,7 @@
   .level-btn .best-stars .off { color: #d9dce5; text-shadow: none; font-size: inherit; }
 
   /* ○× ランプとコンボ */
-  .lamps-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; min-height: 26px; position: relative; }
+
   .lamps { display: flex; gap: 6px; }
   .lamps i {
     width: 16px; height: 16px; border-radius: 50%; background: var(--line);
@@ -480,12 +482,17 @@
   .lamps i.now { background: #fff; box-shadow: 0 0 0 3px var(--accent); animation: lamp-now 1.2s ease-in-out infinite; }
   @keyframes lamp-now { 50% { box-shadow: 0 0 0 5px rgba(59,111,224,.35); } }
   .combo {
-    position: absolute; right: 0; font-size: 13px; font-weight: 900; color: #fff;
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; font-size: 12px; font-weight: 900; color: #fff; pointer-events: none;
     background: linear-gradient(135deg, #ff9a1f, #e2402f); border-radius: 999px; padding: 3px 10px;
     box-shadow: 0 2px 6px rgba(226,64,47,.4);
   }
   .combo.bump { animation: pop .4s ease-out; }
-  .topbar-spacer { width: 82px; }   /* 左の「やめる」と同じ幅を取って、レベル名を中央に */
+  .lamps.many { gap: 4px; }
+  #app .lamps.many i { width: 12px; height: 12px; }
+  /* LV11・MAX：アイコン一覧のタイプ名を出さない（ここまで来たら色と記号で分かるので、高さを節約） */
+  body.no-labels .palette .chip .label { display: none; }
+  body.no-labels .palette { row-gap: 6px; }
+
 
   /* 穴にアイコンがはまったときの動き */
   .snap { animation: snap .28s ease-out; }
@@ -498,7 +505,7 @@
     /* 上のバーとランプ */
     #app .topbar { margin-bottom: 4px; }
     #app .topbar button { padding: 3px 10px 3px 7px; font-size: 12px; }
-    #app .lamps-row { margin-bottom: 4px; min-height: 20px; }
+
     #app .lamps i { width: 13px; height: 13px; }
     /* 問題カード */
     #app .qbody { padding: 8px 10px 10px; }
@@ -557,14 +564,11 @@
 
   <!-- クイズ -->
   <section id="screen-quiz" class="screen">
+    <!-- 上のバー：やめる ／ 問題ごとの ○× ランプ ／ レベル名（コンボはその下に重ねて出す） -->
     <div class="topbar">
       <button id="btn-quit"><b>✕</b>やめる</button>
-      <span id="q-level"></span>
-      <span class="topbar-spacer"></span>
-    </div>
-    <!-- 問題ごとの ○× ランプと、連続正解のコンボ -->
-    <div class="lamps-row">
       <div class="lamps" id="q-lamps"></div>
+      <span id="q-level"></span>
       <span class="combo" id="q-combo" hidden></span>
     </div>
 
@@ -913,8 +917,8 @@ const LEVELS = [
   { name: "LV8", group: "複合こうげき", title: "複合タイプは かけ算で決まる", desc: "2つのタイプを持つ相手には、それぞれの倍率をかけ算するだけ。「×2 × ×2 = 4倍」！ タイプごとの倍率を見ながら、ボタンで答えよう。", templates: ["dualMult"], breakdown: true },
   { name: "LV9", group: "複合こうげき", title: "頭の中で かけ算してみよう", desc: "技は 複合タイプの相手に何倍？ 今度はタイプごとの倍率が出ないよ。1つずつ思い出して、頭の中でかけ算しよう。", templates: ["dualMult"] },
   { name: "LV10", group: "複合こうげき", title: "4倍弱点を見抜こう", desc: "複合タイプの相手に 4倍で効く技はどれ？ ×2 の技はヒントで入っているよ。両方のタイプに抜群な技を探そう！", templates: ["dualWeak"], holeGroups: [4] },
-  { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。答え合わせのあとは ×4・×2 の弱点も見られるよ。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2 },
-  { name: "LV MAX", group: "複合ぼうぎょ", title: "腕試し！ 全部の相性を仕分けよう", desc: "複合タイプの相手に、技を ×4・×2・×½・×¼・×0 へ全部仕分ける最難関。クリアできたら相性マスター！（試作中）", templates: ["dualAll"], board: [4, 2, 0.5, 0.25, 0], questions: 10 }, // MAXの問題数は保留中（いまは10問のまま）
+  { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。答え合わせのあとは ×4・×2 の弱点も見られるよ。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
+  { name: "LV MAX", group: "複合ぼうぎょ", title: "腕試し！ 全部の相性を仕分けよう", desc: "複合タイプの相手に、技を ×4・×2・×½・×¼・×0 へ全部仕分ける最難関。クリアできたら相性マスター！（試作中）", templates: ["dualAll"], board: [4, 2, 0.5, 0.25, 0], questions: 10, noLabels: true }, // MAXの問題数は保留中（いまは10問のまま）
 ];
 const DEFAULT_QUESTIONS = 5;   // 1回のプレイの問題数（レベルに questions があればそちらを使う）
 // blocks: 問題の種類ごとにまとめて出す数（templates と同じ順）。例 [3, 3] → 1種類目を3問、2種類目を3問
@@ -996,7 +1000,7 @@ const $ = id => document.getElementById(id);
 function show(name) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   $("screen-" + name).classList.add("active");
-  if (name !== "quiz") document.body.classList.remove("side-atk", "side-def", "checked", "board-mode", "choice-mode", "dual-q");
+  if (name !== "quiz") document.body.classList.remove("side-atk", "side-def", "checked", "board-mode", "choice-mode", "dual-q", "no-labels");
   document.querySelectorAll(".toast, .praise").forEach(el => el.remove());   // 画面が変わったらお知らせ・ほめ言葉は消す
 }
 
@@ -1100,6 +1104,7 @@ function renderQuiz() {
   document.body.classList.toggle("board-mode", q.mode === "board");
   document.body.classList.toggle("choice-mode", q.mode === "choice");
   document.body.classList.toggle("dual-q", !!q.dual);
+  document.body.classList.toggle("no-labels", !!state.level.noLabels);
   $("q-head").innerHTML = headHTML(q);
   const ids = subjectIds(q);
   if (q.mode === "choice" && q.breakdown) {
@@ -1513,6 +1518,7 @@ function renderLamps() {
     html += `<i class="${cls}"></i>`;
   }
   $("q-lamps").innerHTML = html;
+  $("q-lamps").classList.toggle("many", n > 6);   // 問題が多いレベルはランプを小さく
   const combo = $("q-combo");
   if (state.streak >= 2) {
     combo.hidden = false;
