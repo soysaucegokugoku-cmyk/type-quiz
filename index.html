@@ -362,6 +362,11 @@
   .ex-board .brow { border-style: solid; border-color: #e1e5ee; min-height: 40px; }
   .ex-board .blabel { flex-basis: 50px; font-size: 15px; }
   .ex-board .bdrop .chip .icon { width: 28px; height: 28px; }
+  .ex-board .bdrop .chip .label { font-size: 8.5px; }
+  /* 答え合わせのあとは、答えの一覧を出すぶん タイプ名を消して表を低くする */
+  body.checked.ex-mode .ex-board .bdrop .chip .label { display: none; }
+  body.checked.ex-mode .ex-board .bdrop .chip { width: 32px; }
+  body.checked.ex-mode .ex-board .brow { min-height: 34px; }
   .ex-input {
     width: 100%; margin-top: 12px; padding: 11px 12px;
     border: 2px solid var(--line); border-radius: 12px; background: #fff;
@@ -1182,7 +1187,7 @@ const LEVELS = [
   { name: "LV10", group: "複合こうげき", title: "4倍弱点を見抜こう", desc: "複合タイプの相手に 4倍で効く技はどれ？ ×2 の技はヒントで入っているよ。両方のタイプに抜群な技を探そう！", templates: ["dualWeak"], holeGroups: [4] },
   { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。×4・×2 の弱点は最初から入っているので、相性表の全体を見ながら考えよう。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
   { name: "LV MAX", group: "複合ぼうぎょ", title: "腕試し！ 全部の相性を仕分けよう", desc: "複合タイプの相手に、技を ×4・×2・×½・×¼・×0 へ全部仕分ける最難関。クリアできたら相性マスター！（試作中）", templates: ["dualAll"], board: [4, 2, 0.5, 0.25, 0], questions: 10, noLabels: true }, // MAXの問題数は保留中（いまは10問のまま）
-  { name: "EX", group: "複合ぼうぎょ", title: "おまけ！ 相性からポケモンを当てよう", desc: "MAXクリア者向けのおまけ。特性で相性が変わったポケモンの名前を、当てはまる系統の数だけ答えよう（最大4匹）。同じ系統は1匹まで。メガシンカは「メガフシギバナ」のように入力してね（地方名・フォルム名はなくてもOK）。", templates: ["exGuess"], questions: 10, noLabels: true },
+  { name: "EX", group: "複合ぼうぎょ", title: "おまけ！ 相性からポケモンを当てよう", desc: "MAXクリア者向けのおまけ。特性で相性が変わったポケモンの名前を、当てはまる系統の数だけ答えよう（最大4匹）。同じ系統は1匹まで。メガシンカは「メガフシギバナ」のように入力してね（地方名・フォルム名はなくてもOK）。", templates: ["exGuess"] },
 ];
 const DEFAULT_QUESTIONS = 5;   // 1回のプレイの問題数（レベルに questions があればそちらを使う）
 // blocks: 問題の種類ごとにまとめて出す数（templates と同じ順）。例 [3, 3] → 1種類目を3問、2種類目を3問
