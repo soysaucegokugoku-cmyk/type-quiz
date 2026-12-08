@@ -351,6 +351,43 @@
   .choice.right { opacity: 1; box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ok); }
   .choice.ng { opacity: 1; box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ng); }
   body.choice-mode .palette { display: none; }
+
+  /* EX：相性表（見るだけ）＋名前入力 */
+  body.ex-mode .palette { display: none; }
+  body.ex-mode .qbody { padding-bottom: 16px; }
+  .m-5 { background: #7a120c; } .m-2_5 { background: #c8361f; } .m-1_25 { background: #ee9a3c; }
+  .m-0_125 { background: #142f6e; }
+  .m-3 { background: #c2410c; } .m-1_5 { background: #e8801f; }   /* フィルターなど（抜群×0.75） */
+  .ex-board { gap: 4px; }
+  .ex-board .brow { border-style: solid; border-color: #e1e5ee; min-height: 40px; }
+  .ex-board .blabel { flex-basis: 50px; font-size: 15px; }
+  .ex-board .bdrop .chip .icon { width: 28px; height: 28px; }
+  .ex-input {
+    width: 100%; margin-top: 12px; padding: 11px 12px;
+    border: 2px solid var(--line); border-radius: 12px; background: #fff;
+    font: inherit; font-size: 18px; text-align: center; color: inherit;
+  }
+  .ex-input:focus { outline: none; border-color: var(--accent); }
+  .ex-input.ok { border-color: var(--ok); color: var(--ok); font-weight: bold; }
+  .ex-input.ng { border-color: var(--ng); color: var(--ng); }
+  .ex-input:disabled { background: #fff; opacity: 1; }
+  .ex-inputs { display: grid; gap: 6px; margin-top: 12px; }
+  .ex-inputs.multi { grid-template-columns: 1fr 1fr; }
+  .ex-inputs .ex-input { margin-top: 0; }
+  .ex-inputs.multi .ex-input { font-size: 16px; padding: 9px 6px; }
+  .ex-input.dup { border-color: var(--ng); background: #fff1f0; }
+  .ex-error { color: var(--ng); font-size: 12px; font-weight: bold; min-height: 0; margin-top: 4px; }
+  .ex-error:empty { display: none; }
+  .ex-note { color: var(--ng); margin-bottom: 4px; }
+  .ex-why { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 6px; color: var(--ink); font-size: 12px; }
+  .ex-why .m-tag { font-size: 11px; }
+  .ex-types { display: flex; gap: 2px; flex: none; }
+  .ex-types .icon { width: 20px; height: 20px; }
+  .ex-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
+  .ex-mon { display: flex; flex-direction: column; align-items: center; padding: 2px 7px; border-radius: 8px; background: #f4f6fa; color: var(--ink); line-height: 1.25; }
+  .ex-mon b { font-size: 12px; }
+  .ex-mon small { font-size: 9.5px; color: var(--sub); }
+  .ex-mon.hit { box-shadow: inset 0 0 0 2px var(--ok); }
   body.choice-mode .qbody { padding-bottom: 20px; }
   /* かけ算の式と理由 */
   .why { background: #f5f7fb; border-radius: 10px; padding: 8px 10px; margin-top: 6px; text-align: left; color: var(--ink); }
@@ -842,6 +879,20 @@ const TEMPLATES = {
       key: `dualWeak:${a}:${b}`,
     };
   },
+  // EX：特性込みの相性表を見て、ポケモンの名前を答える
+  exGuess: () => {
+    const p = pick(EX_PATTERNS);
+    return {
+      mode: "ex",
+      text: "この相性のポケモンは？",
+      answers: [],
+      pattern: p,
+      // 段：×1 以外の倍率を大きい順に
+      rows: [...new Set(Object.values(p.mults))].filter(m => m !== 1).sort((a, b) => b - a)
+        .map(m => ({ m, ids: ALL_IDS.filter(a => p.mults[a] === m) })),
+      key: `ex:${p.key}`,
+    };
+  },
 };
 
 // LV8・9で出す答えの倍率の割合（打ち消しの ×1 と、4倍の ×4 を多めに）
@@ -901,8 +952,215 @@ const EXISTING_DUALS = (() => {
   return list;
 })();
 
+// ===================== EX：特性で相性が変わるポケモン =====================
+// 進化前・最終進化・進化しないポケモン・メガシンカ。ゲンシ・ヌケニン・メガレックウザ・テラパゴスは入れない（わかりやすすぎる／一時的な状態）。
+const EX_ABILITY = {
+  ふゆう: { ground: 0 }, うなぎのぼり: { ground: 0 }, どしょく: { ground: 0 },
+  ちょすい: { water: 0 }, よびみず: { water: 0 }, かんそうはだ: { water: 0, fire: 1.25 },
+  ちくでん: { electric: 0 }, ひらいしん: { electric: 0 }, でんきエンジン: { electric: 0 },
+  もらいび: { fire: 0 }, こんがりボディ: { fire: 0 }, そうしょく: { grass: 0 },
+  あついしぼう: { fire: 0.5, ice: 0.5 }, たいねつ: { fire: 0.5 }, すいほう: { fire: 0.5 },
+  きよめのしお: { ghost: 0.5 }, もふもふ: { fire: 2 },
+  // 抜群の技（×2以上）を0.75倍にする
+  フィルター: { se: 0.75 }, ハードロック: { se: 0.75 }, プリズムアーマー: { se: 0.75 },
+};
+// [名前, すがた, タイプ, 特性, 系統]
+// 系統：同じ系統（進化前・進化後・メガシンカ）は1問で2匹以上答えられない。省略すると名前（メガ・Zを除く）
+const EX_MONS = [
+  // じめん無効
+  ["マタドガス", "", "poison", "ふゆう"], ["ドガース", "", "poison", "ふゆう", "マタドガス"],
+  ["マタドガス", "ガラル", "poison fairy", "ふゆう"],
+  ["ゴース", "", "ghost poison", "ふゆう", "ゲンガー"], ["ゴースト", "", "ghost poison", "ふゆう", "ゲンガー"],
+  ["ムウマージ", "", "ghost", "ふゆう"], ["ムウマ", "", "ghost", "ふゆう", "ムウマージ"],
+  ["ヨマワル", "", "ghost", "ふゆう", "ヨノワール"],
+  ["アンノーン", "", "psychic", "ふゆう"], ["チリーン", "", "psychic", "ふゆう"],
+  ["リーシャン", "", "psychic", "ふゆう", "チリーン"], ["ユクシー", "", "psychic", "ふゆう"],
+  ["エムリット", "", "psychic", "ふゆう"], ["アグノム", "", "psychic", "ふゆう"],
+  ["クレセリア", "", "psychic", "ふゆう"],
+  ["フライゴン", "", "ground dragon", "ふゆう"], ["ビブラーバ", "", "ground dragon", "ふゆう", "フライゴン"],
+  ["メガガブリアスZ", "", "dragon", "ふゆう"],
+  ["ルナトーン", "", "rock psychic", "ふゆう"], ["ソルロック", "", "rock psychic", "ふゆう"],
+  ["ネンドール", "", "ground psychic", "ふゆう"], ["ヤジロン", "", "ground psychic", "ふゆう", "ネンドール"],
+  ["メガチリーン", "", "psychic steel", "ふゆう"],
+  ["ドータクン", "", "steel psychic", "ふゆう"], ["ドーミラー", "", "steel psychic", "ふゆう", "ドータクン"],
+  ["ラティアス", "", "dragon psychic", "ふゆう"], ["メガラティアス", "", "dragon psychic", "ふゆう"],
+  ["ラティオス", "", "dragon psychic", "ふゆう"], ["メガラティオス", "", "dragon psychic", "ふゆう"],
+  ["マスキッパ", "", "grass", "ふゆう"],
+  ["ロトム", "", "electric ghost", "ふゆう"], ["ヒートロトム", "", "electric fire", "ふゆう", "ロトム"],
+  ["ウォッシュロトム", "", "electric water", "ふゆう", "ロトム"], ["フロストロトム", "", "electric ice", "ふゆう", "ロトム"],
+  ["カットロトム", "", "electric grass", "ふゆう", "ロトム"],
+  ["ギラティナ", "オリジン", "ghost dragon", "ふゆう"],
+  ["シビルドン", "", "electric", "ふゆう"], ["シビシラス", "", "electric", "ふゆう", "シビルドン"],
+  ["シビビール", "", "electric", "ふゆう", "シビルドン"], ["メガシビルドン", "", "electric", "うなぎのぼり"],
+  ["フリージオ", "", "ice", "ふゆう"], ["サザンドラ", "", "dark dragon", "ふゆう"],
+  ["メガマフォクシー", "", "fire psychic", "ふゆう"], ["クワガノン", "", "bug electric", "ふゆう"],
+  ["ミミズズ", "", "steel", "どしょく"],
+
+  // みず無効
+  ["ニョロボン", "", "water fighting", "ちょすい", "ニョロモ"],
+  ["ニョロトノ", "", "water", "ちょすい", "ニョロモ"], ["ニョロモ", "", "water", "ちょすい"],
+  ["ニョロゾ", "", "water", "ちょすい", "ニョロモ"], ["シャワーズ", "", "water", "ちょすい", "イーブイ"],
+  ["オタマロ", "", "water", "ちょすい", "ガマゲロゲ"],
+  ["ネオラント", "", "water", "よびみず"], ["ケイコウオ", "", "water", "よびみず", "ネオラント"],
+  ["カラナクシ", "", "water", "よびみず", "トリトドン"],
+  ["ラプラス", "", "water ice", "ちょすい"], ["ウオチルドン", "", "water ice", "ちょすい"],
+  ["ヌオー", "", "water ground", "ちょすい"], ["ウパー", "", "water ground", "ちょすい", "ヌオー"],
+  ["ガマゲロゲ", "", "water ground", "ちょすい"], ["ガマガル", "", "water ground", "ちょすい", "ガマゲロゲ"],
+  ["トリトドン", "", "water ground", "よびみず"],
+  ["ドオー", "", "poison ground", "ちょすい"], ["ウパー", "パルデア", "poison ground", "ちょすい", "ドオー"],
+  ["マンタイン", "", "water flying", "ちょすい"], ["タマンタ", "", "water flying", "ちょすい", "マンタイン"],
+  ["マラカッチ", "", "grass", "ちょすい"], ["マラカッチ", "", "grass", "よびみず"],
+  ["ブルンゲル", "", "water ghost", "ちょすい"], ["プルリル", "", "water ghost", "ちょすい", "ブルンゲル"],
+  ["ボルケニオン", "", "fire water", "ちょすい"],
+  ["ウオノラゴン", "", "water dragon", "ちょすい"], ["シャリタツ", "", "dragon water", "よびみず"],
+  ["オーガポン", "いどのめん", "grass water", "ちょすい"],
+  ["ランターン", "", "water electric", "ちょすい"], ["チョンチー", "", "water electric", "ちょすい", "ランターン"],
+  ["ノクタス", "", "grass dark", "ちょすい"], ["サボネア", "", "grass", "ちょすい", "ノクタス"],
+  ["オニシズクモ", "", "water bug", "ちょすい"], ["シズクモ", "", "water bug", "ちょすい", "オニシズクモ"],
+  ["ユレイドル", "", "rock grass", "よびみず"], ["リリーラ", "", "rock grass", "よびみず", "ユレイドル"],
+  ["パラセクト", "", "bug grass", "かんそうはだ"], ["パラス", "", "bug grass", "かんそうはだ", "パラセクト"],
+  ["ドクロッグ", "", "poison fighting", "かんそうはだ"], ["グレッグル", "", "poison fighting", "かんそうはだ", "ドクロッグ"],
+  ["エレザード", "", "electric normal", "かんそうはだ"], ["エリキテル", "", "electric normal", "かんそうはだ", "エレザード"],
+  ["ルージュラ", "", "ice psychic", "かんそうはだ"],
+
+  // でんき無効
+  ["サンダース", "", "electric", "ちくでん", "イーブイ"], ["ゼラオラ", "", "electric", "ちくでん"],
+  ["マイナン", "", "electric", "ちくでん"], ["パチリス", "", "electric", "ちくでん"],
+  ["ライボルト", "", "electric", "ひらいしん"], ["ラクライ", "", "electric", "ひらいしん", "ライボルト"],
+  ["ゼブライカ", "", "electric", "ひらいしん"], ["ゼブライカ", "", "electric", "でんきエンジン"],
+  ["シママ", "", "electric", "ひらいしん", "ゼブライカ"], ["シママ", "", "electric", "でんきエンジン", "ゼブライカ"],
+  ["バチンウニ", "", "electric", "ひらいしん"], ["ライチュウ", "", "electric", "ひらいしん"],
+  ["ピカチュウ", "", "electric", "ひらいしん", "ライチュウ"], ["ピチュー", "", "electric", "ひらいしん", "ライチュウ"],
+  ["プラスル", "", "electric", "ひらいしん"], ["エレキブル", "", "electric", "でんきエンジン"],
+  ["ランターン", "", "water electric", "ちくでん"], ["チョンチー", "", "water electric", "ちくでん", "ランターン"],
+  ["ボルトロス", "れいじゅう", "electric flying", "ちくでん"],
+  ["タイカイデン", "", "electric flying", "ちくでん"], ["カイデン", "", "electric flying", "ちくでん", "タイカイデン"],
+  ["エモンガ", "", "electric flying", "でんきエンジン"],
+  ["パッチラゴン", "", "electric dragon", "ちくでん"], ["パッチルドン", "", "electric ice", "ちくでん"],
+  ["パーモット", "", "electric fighting", "ちくでん"], ["パモット", "", "electric fighting", "ちくでん", "パーモット"],
+  ["ガラガラ", "アローラ", "fire ghost", "ひらいしん"], ["メガジュカイン", "", "grass dragon", "ひらいしん"],
+  ["トゲデマル", "", "electric steel", "ひらいしん"],
+  ["アズマオウ", "", "water", "ひらいしん"], ["トサキント", "", "water", "ひらいしん", "アズマオウ"],
+
+  // ほのお無効
+  ["キュウコン", "", "fire", "もらいび"], ["ロコン", "", "fire", "もらいび", "キュウコン"],
+  ["ウインディ", "", "fire", "もらいび"], ["ガーディ", "", "fire", "もらいび", "ウインディ"],
+  ["ギャロップ", "", "fire", "もらいび"], ["ポニータ", "", "fire", "もらいび", "ギャロップ"],
+  ["ブースター", "", "fire", "もらいび", "イーブイ"], ["クイタラン", "", "fire", "もらいび"],
+  ["バクフーン", "", "fire", "もらいび"], ["ヒノアラシ", "", "fire", "もらいび", "バクフーン"],
+  ["マグマラシ", "", "fire", "もらいび", "バクフーン"], ["カルボウ", "", "fire", "もらいび", "グレンアルマ"],
+  ["ウインディ", "ヒスイ", "fire rock", "もらいび"], ["ガーディ", "ヒスイ", "fire rock", "もらいび", "ウインディ"],
+  ["セキタンザン", "", "rock fire", "もらいび"], ["トロッゴン", "", "rock fire", "もらいび", "セキタンザン"],
+  ["タンドン", "", "rock", "もらいび", "セキタンザン"],
+  ["ヘルガー", "", "dark fire", "もらいび"], ["デルビル", "", "dark fire", "もらいび", "ヘルガー"],
+  ["ヒードラン", "", "fire steel", "もらいび"],
+  ["シャンデラ", "", "ghost fire", "もらいび"], ["ヒトモシ", "", "ghost fire", "もらいび", "シャンデラ"],
+  ["ランプラー", "", "ghost fire", "もらいび", "シャンデラ"], ["ソウブレイズ", "", "fire ghost", "もらいび", "グレンアルマ"],
+  ["マルヤクデ", "", "fire bug", "もらいび"], ["ヤクデ", "", "fire bug", "もらいび", "マルヤクデ"],
+  ["グレンアルマ", "", "fire psychic", "もらいび"],
+  ["バウッツェル", "", "fairy", "こんがりボディ"],
+
+  // くさ無効
+  ["メブキジカ", "", "normal grass", "そうしょく"], ["シキジカ", "", "normal grass", "そうしょく", "メブキジカ"],
+  ["バッフロン", "", "normal", "そうしょく"], ["ミルタンク", "", "normal", "そうしょく"],
+  ["オドシシ", "", "normal", "そうしょく", "アヤシシ"],
+  ["ゴーゴート", "", "grass", "そうしょく"], ["メェークル", "", "grass", "そうしょく", "ゴーゴート"],
+  ["ヌメルゴン", "", "dragon", "そうしょく"], ["ヌメラ", "", "dragon", "そうしょく", "ヌメルゴン"],
+  ["ヌメイル", "", "dragon", "そうしょく", "ヌメルゴン"],
+  ["ヌメルゴン", "ヒスイ", "steel dragon", "そうしょく"], ["ヌメイル", "ヒスイ", "steel dragon", "そうしょく", "ヌメルゴン"],
+  ["ジジーロン", "", "normal dragon", "そうしょく"],
+  ["マリルリ", "", "water fairy", "そうしょく"], ["マリル", "", "water fairy", "そうしょく", "マリルリ"],
+  ["ルリリ", "", "normal fairy", "そうしょく", "マリルリ"],
+  ["ゼブライカ", "", "electric", "そうしょく"], ["シママ", "", "electric", "そうしょく", "ゼブライカ"],
+  ["アヤシシ", "", "normal psychic", "そうしょく"], ["リキキリン", "", "normal psychic", "そうしょく"],
+  ["キリンリキ", "", "normal psychic", "そうしょく", "リキキリン"],
+
+  // ほのお・こおり半減など
+  ["メガフシギバナ", "", "grass poison", "あついしぼう"],
+  ["ジュゴン", "", "water ice", "あついしぼう"], ["トドゼルガ", "", "ice water", "あついしぼう"],
+  ["タマザラシ", "", "ice water", "あついしぼう", "トドゼルガ"], ["トドグラー", "", "ice water", "あついしぼう", "トドゼルガ"],
+  ["パウワウ", "", "water", "あついしぼう", "ジュゴン"],
+  ["カビゴン", "", "normal", "あついしぼう"], ["ゴンベ", "", "normal", "あついしぼう", "カビゴン"],
+  ["ミルタンク", "", "normal", "あついしぼう"], ["ブニャット", "", "normal", "あついしぼう"],
+  ["パフュートン", "", "normal", "あついしぼう"], ["グルトン", "", "normal", "あついしぼう", "パフュートン"],
+  ["マリルリ", "", "water fairy", "あついしぼう"], ["マリル", "", "water fairy", "あついしぼう", "マリルリ"],
+  ["ルリリ", "", "normal fairy", "あついしぼう", "マリルリ"],
+  ["ハリテヤマ", "", "fighting", "あついしぼう"], ["マクノシタ", "", "fighting", "あついしぼう", "ハリテヤマ"],
+  ["ブーピッグ", "", "psychic", "あついしぼう"], ["バネブー", "", "psychic", "あついしぼう", "ブーピッグ"],
+  ["ハルクジラ", "", "ice", "あついしぼう"], ["アルクジラ", "", "ice", "あついしぼう", "ハルクジラ"],
+  ["ラッタ", "アローラ", "dark normal", "あついしぼう"], ["コラッタ", "アローラ", "dark normal", "あついしぼう", "ラッタ"],
+  ["マンムー", "", "ice ground", "あついしぼう"], ["ウリムー", "", "ice ground", "あついしぼう", "マンムー"],
+  ["イノムー", "", "ice ground", "あついしぼう", "マンムー"],
+  ["タルップル", "", "grass dragon", "あついしぼう"],
+  ["ポカブ", "", "fire", "あついしぼう", "エンブオー"], ["チャオブー", "", "fire fighting", "あついしぼう", "エンブオー"],
+  ["ドータクン", "", "steel psychic", "たいねつ"], ["ドーミラー", "", "steel psychic", "たいねつ", "ドータクン"],
+  ["タンドン", "", "rock", "たいねつ", "セキタンザン"],
+  ["ヤバソチャ", "", "grass ghost", "たいねつ"], ["チャデス", "", "grass ghost", "たいねつ", "ヤバソチャ"],
+  ["オニシズクモ", "", "water bug", "すいほう"], ["シズクモ", "", "water bug", "すいほう", "オニシズクモ"],
+  ["キョジオーン", "", "rock", "きよめのしお"], ["コジオ", "", "rock", "きよめのしお", "キョジオーン"],
+  ["ジオヅム", "", "rock", "きよめのしお", "キョジオーン"],
+  ["キテルグマ", "", "normal fighting", "もふもふ"], ["ヌイコグマ", "", "normal fighting", "もふもふ", "キテルグマ"],
+  ["バイウールー", "", "normal", "もふもふ"], ["ウールー", "", "normal", "もふもふ", "バイウールー"],
+  ["ハカドッグ", "", "ghost", "もふもふ"], ["ボチ", "", "ghost", "もふもふ", "ハカドッグ"],
+
+  // 抜群を0.75倍
+  ["バリヤード", "", "psychic fairy", "フィルター"], ["マネネ", "", "psychic fairy", "フィルター", "バリヤード"],
+  ["メガボスゴドラ", "", "steel", "フィルター"], ["ブロロローム", "", "steel poison", "フィルター"],
+  ["バクーダ", "", "fire ground", "ハードロック"], ["ドサイドン", "", "ground rock", "ハードロック"],
+  ["アバゴーラ", "", "water rock", "ハードロック"], ["プロトーガ", "", "water rock", "ハードロック", "アバゴーラ"],
+  ["ネクロズマ", "", "psychic", "プリズムアーマー"],
+  ["ネクロズマ", "たそがれのたてがみ", "psychic steel", "プリズムアーマー"],
+  ["ネクロズマ", "あかつきのつばさ", "psychic ghost", "プリズムアーマー"],
+];
+
+// 名前の入力をそろえる：全角半角・ひらがなカタカナ・空白・かっこ・「のすがた」などの違いを気にしない
+function normName(s) {
+  return s.normalize("NFKC").toUpperCase()
+    .replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60))
+    .replace(/[\s・()（）「」\-‐]/g, "")
+    .replace(/ノスガタ|スガタ|フォルム|フォーム|ノメン/g, "");
+}
+
+// 特性あり・なしの相性（攻撃タイプ → 倍率）
+const exBaseMults = types => Object.fromEntries(ALL_IDS.map(a => [a, types.reduce((v, d) => v * mult(a, d), 1)]));
+const exFamily = (n, fam) => normName(fam || n.replace(/^メガ/, "").replace(/Z$/, ""));
+// 入力できる名前 → 系統（同じ系統を2回入れたらエラーにするため。どの問題の答えでもない名前も含む）
+const EX_NAME_FAMILY = new Map();
+// 同じ相性になるポケモンを1つの問題（パターン）にまとめる。特性で何も変わらないポケモンは外す
+const EX_PATTERNS = (() => {
+  const map = new Map();
+  for (const [n, f, t, ab, fam] of EX_MONS) {
+    const types = t.split(" ");
+    const base = exBaseMults(types);
+    const mults = { ...base };
+    for (const [a, k] of Object.entries(EX_ABILITY[ab])) {
+      if (a === "se") ALL_IDS.forEach(x => { if (mults[x] > 1) mults[x] *= k; });   // 抜群をまとめて弱める
+      else mults[a] *= k;
+    }
+    const fn = normName(f);
+    const name = f ? `${n}（${f}）` : n;
+    const family = exFamily(n, fam);
+    // すがた違いは、地方名・フォルム名がなくても正解（「ラッタ」「ネクロズマ」だけでもOK）
+    const keys = f ? [normName(n), normName(n) + fn, fn + normName(n)] : [normName(n)];
+    keys.forEach(k => EX_NAME_FAMILY.set(k, family));
+    const changes = ALL_IDS.filter(a => mults[a] !== base[a]).map(a => ({ type: a, from: base[a], to: mults[a] }));
+    if (!changes.length) continue;
+    const key = ALL_IDS.map(a => mults[a]).join(",");
+    if (!map.has(key)) map.set(key, { key, mults, mons: [] });
+    const same = map.get(key).mons.find(m => m.name === name);   // 同じ相性になる特性を2つ持つ（ゼブライカなど）
+    if (same) { if (!same.ab.split("／").includes(ab)) same.ab += "／" + ab; continue; }
+    map.get(key).mons.push({
+      name, types, ab, changes, family, keys,
+      // おしい判定用：メガシンカ前の名前（メガシンカは「メガ」をつけないと正解にしない）
+      near: n.startsWith("メガ") ? normName(n.slice(2).replace(/Z$/, "")) : null,
+    });
+  }
+  // 入力枠の数＝当てはまる系統の数（最大4つ）
+  return [...map.values()].map(p => ({ ...p, slots: Math.min(4, new Set(p.mons.map(m => m.family)).size) }));
+})();
+
 // 仕分けボードの段
-const MULT_LABEL = { 4: "×4", 2: "×2", 1: "×1", 0.5: "×½", 0.25: "×¼", 0: "×0" };
+const MULT_LABEL = { 5: "×5", 4: "×4", 3: "×3", 2.5: "×2.5", 2: "×2", 1.5: "×1.5", 1.25: "×1.25", 1: "×1", 0.5: "×½", 0.25: "×¼", 0.125: "×⅛", 0: "×0" };
 const mkey = m => String(m).replace(".", "_");
 
 // ===================== レベル設定 =====================
@@ -924,6 +1182,7 @@ const LEVELS = [
   { name: "LV10", group: "複合こうげき", title: "4倍弱点を見抜こう", desc: "複合タイプの相手に 4倍で効く技はどれ？ ×2 の技はヒントで入っているよ。両方のタイプに抜群な技を探そう！", templates: ["dualWeak"], holeGroups: [4] },
   { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。×4・×2 の弱点は最初から入っているので、相性表の全体を見ながら考えよう。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
   { name: "LV MAX", group: "複合ぼうぎょ", title: "腕試し！ 全部の相性を仕分けよう", desc: "複合タイプの相手に、技を ×4・×2・×½・×¼・×0 へ全部仕分ける最難関。クリアできたら相性マスター！（試作中）", templates: ["dualAll"], board: [4, 2, 0.5, 0.25, 0], questions: 10, noLabels: true }, // MAXの問題数は保留中（いまは10問のまま）
+  { name: "EX", group: "複合ぼうぎょ", title: "おまけ！ 相性からポケモンを当てよう", desc: "MAXクリア者向けのおまけ。特性で相性が変わったポケモンの名前を、当てはまる系統の数だけ答えよう（最大4匹）。同じ系統は1匹まで。メガシンカは「メガフシギバナ」のように入力してね（地方名・フォルム名はなくてもOK）。", templates: ["exGuess"], questions: 10, noLabels: true },
 ];
 const DEFAULT_QUESTIONS = 5;   // 1回のプレイの問題数（レベルに questions があればそちらを使う）
 // blocks: 問題の種類ごとにまとめて出す数（templates と同じ順）。例 [3, 3] → 1種類目を3問、2種類目を3問
@@ -953,7 +1212,7 @@ function makeQuestion(level, usedKeys) {
   const minAns = level.minAnswers || 1;
   // holeGroups があるレベルは、その枠に答えがある問題だけ出す（LV10：4倍弱点がある組み合わせだけ）
   const hasHoleGroup = c => !level.holeGroups || c.groups.some(g => level.holeGroups.includes(g.m) && g.answers.length);
-  const usable = c => (c.mode === "choice" || c.answers.length >= minAns) && hasHoleGroup(c) && !usedKeys.has(c.key);
+  const usable = c => (c.mode === "choice" || c.mode === "ex" || c.answers.length >= minAns) && hasHoleGroup(c) && !usedKeys.has(c.key);
   let q = null;
   for (let tries = 0; !q && tries < 300; tries++) {
     const c = buildQuestion(pick(templatesNow(level)));
@@ -961,7 +1220,7 @@ function makeQuestion(level, usedKeys) {
   }
   if (!q) q = buildQuestion(pick(templatesNow(level))); // 念のため（通常は起きない）
   usedKeys.add(q.key);
-  if (q.mode === "board" || q.mode === "choice") {
+  if (q.mode === "board" || q.mode === "choice" || q.mode === "ex") {
     q.prefilled = []; q.holeCount = 0;
     q.breakdown = !!level.breakdown;   // LV8：相手のタイプごとの倍率を見せる
     return q;
@@ -1005,7 +1264,7 @@ const $ = id => document.getElementById(id);
 function show(name) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   $("screen-" + name).classList.add("active");
-  if (name !== "quiz") document.body.classList.remove("side-atk", "side-def", "checked", "board-mode", "choice-mode", "dual-q", "no-labels");
+  if (name !== "quiz") document.body.classList.remove("side-atk", "side-def", "checked", "board-mode", "choice-mode", "ex-mode", "dual-q", "no-labels");
   document.querySelectorAll(".toast, .praise").forEach(el => el.remove());   // 画面が変わったらお知らせ・ほめ言葉は消す
 }
 
@@ -1108,6 +1367,7 @@ function renderQuiz() {
   document.body.classList.toggle("side-def", q.side === "def");
   document.body.classList.toggle("board-mode", q.mode === "board");
   document.body.classList.toggle("choice-mode", q.mode === "choice");
+  document.body.classList.toggle("ex-mode", q.mode === "ex");
   document.body.classList.toggle("dual-q", !!q.dual);
   document.body.classList.toggle("no-labels", !!state.level.noLabels);
   $("q-head").innerHTML = headHTML(q);
@@ -1145,6 +1405,7 @@ function flowHTML(q) {
 }
 
 function headHTML(q) {
+  if (q.mode === "ex") return `<span class="side-badge neutral">${SHIELD}特性こみの相性</span>`;
   // MAX（相性表を完成させる問題）は、こうげき・ぼうぎょの区別がないのでマークを出さない
   if (!q.side) return `<span class="side-badge neutral">相性表</span>`;
   return q.side === "atk"
@@ -1163,6 +1424,19 @@ function renderHoles() {
       `<div class="choices">${CHOICES.map(m =>
         `<button class="choice m-${mkey(m)}${state.choice === m ? " sel" : ""}" data-m="${m}">${MULT_LABEL[m]}</button>`
       ).join("")}</div>`;
+    return;
+  }
+  if (q.mode === "ex") {
+    // 相性表（見るだけ）＋名前の入力欄
+    $("q-holes").innerHTML = `<div class="board ex-board">` + q.rows.map(r =>
+      `<div class="brow"><div class="blabel m-${mkey(r.m)}">${MULT_LABEL[r.m]}</div>` +
+      `<div class="bdrop">${r.ids.map(id => chipHTML(id, "static")).join("")}</div></div>`
+    ).join("") + `</div>` +
+      `<div class="ex-inputs${q.pattern.slots > 1 ? " multi" : ""}">` +
+      Array.from({ length: q.pattern.slots }, (_, i) =>
+        `<input class="ex-input" type="text" data-i="${i}" placeholder="${q.pattern.slots > 1 ? `${i + 1}匹目` : "ポケモンの名前"}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i + 1 < q.pattern.slots ? "next" : "done"}">`
+      ).join("") + `</div><div class="ex-error" id="ex-error"></div>`;
+    if (window.matchMedia("(pointer: fine)").matches) exInputs()[0].focus();   // PCはすぐ打てるように（スマホは勝手にキーボードを出さない）
     return;
   }
   if (q.mode === "board") {
@@ -1239,6 +1513,7 @@ function updateMainBtn() {
   const btn = $("btn-main");
   if (state.checked) { btn.disabled = false; return; }
   if (state.q.mode === "choice") { btn.disabled = state.choice === null; return; }
+  if (state.q.mode === "ex") { btn.disabled = exInputs().some(el => !normName(el.value)); return; }
   btn.disabled = state.board ? placedTypes().length === 0 : state.slots.some(s => !s);
 }
 
@@ -1250,6 +1525,23 @@ $("q-holes").addEventListener("click", e => {
   $("q-holes").querySelectorAll(".choice").forEach(x => x.classList.toggle("sel", x === b));
   b.classList.remove("snap"); void b.offsetWidth; b.classList.add("snap");
   updateMainBtn();
+});
+
+// EX：名前を打ったらボタンを押せるように。Enter でも答え合わせ（変換中の Enter は除く）
+const exInputs = () => [...$("q-holes").querySelectorAll(".ex-input")];
+$("q-holes").addEventListener("input", e => {
+  if (!e.target.classList.contains("ex-input")) return;
+  $("ex-error").textContent = "";
+  exInputs().forEach(el => el.classList.remove("dup"));
+  updateMainBtn();
+});
+// Enter：空いている次の枠へ。全部うまっていたら答え合わせ
+$("q-holes").addEventListener("keydown", e => {
+  if (!e.target.classList.contains("ex-input") || e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  const empty = exInputs().find(el => !normName(el.value));
+  if (empty) empty.focus();
+  else if (!$("btn-main").disabled) $("btn-main").click();
 });
 
 // ===================== ドラッグ操作 =====================
@@ -1354,7 +1646,10 @@ function finishDrag(commit) {
 
 // ===================== 答え合わせ =====================
 $("btn-main").addEventListener("click", () => {
-  if (!state.checked) checkAnswer();
+  if (!state.checked) {
+    if (state.q.mode === "ex" && !exFamiliesOk()) return;   // 同じ系統が2つ → 答え合わせしない
+    checkAnswer();
+  }
   else {
     state.index++;
     if (state.index >= questionCount()) showResult();
@@ -1398,6 +1693,57 @@ function checkBoard() {
   return allOk;
 }
 
+// EX：入力した名前 → 系統（データにない名前は、その名前自体を系統として扱う）
+// 名前だけのすがた違い（「ウパー」など）は系統が問題によって変わるので、まず今の問題の答えから探す
+const exFamilyOf = v => state.q.pattern.mons.find(m => m.keys.includes(v))?.family || EX_NAME_FAMILY.get(v) || v;
+// 同じ系統を2つ以上入れていたら、その枠を赤くしてメッセージ（答え合わせはしない）
+function exFamiliesOk() {
+  const els = exInputs();
+  const fams = els.map(el => exFamilyOf(normName(el.value)));
+  const dup = els.filter((el, i) => fams.indexOf(fams[i]) !== i || fams.lastIndexOf(fams[i]) !== i);
+  els.forEach(el => el.classList.toggle("dup", dup.includes(el)));
+  $("ex-error").textContent = dup.length ? "同じ系統（進化前・進化後・メガシンカ）は1匹までだよ" : "";
+  return !dup.length;
+}
+
+// EX：枠を全部うめて、全部がこの相性のポケモンなら正解。答えのあとに当てはまるポケモンを系統ごとに全部見せる
+function checkEx() {
+  const q = state.q, mons = q.pattern.mons;
+  const els = exInputs();
+  const vals = els.map(el => normName(el.value));
+  const hitOf = v => mons.find(m => m.keys.includes(v));
+  const oks = vals.map(v => !!hitOf(v));
+  const ok = oks.every(Boolean);
+  const near = !ok && vals.some((v, i) => !oks[i] && mons.some(m => m.near === v));   // すがた違い・メガシンカ前
+  els.forEach((el, i) => { el.disabled = true; el.classList.add(oks[i] ? "ok" : "ng"); });
+  if (ok) state.score++;
+  const hitFamilies = new Set(vals.map(hitOf).filter(Boolean).map(m => m.family));
+  // 系統ごとにまとめる（例：ピチュー・ピカチュウ・ライチュウ）
+  const fams = [];
+  for (const m of mons) {
+    let g = fams.find(x => x.family === m.family);
+    if (!g) fams.push(g = { family: m.family, names: [], abs: [] });
+    g.names.push(m.name);
+    m.ab.split("／").forEach(a => { if (!g.abs.includes(a)) g.abs.push(a); });
+  }
+  const typeIcons = types => types.map(id => `<span title="${TYPE[id].name}">${iconSVG(id)}</span>`).join("");
+  const changeText = m => m.changes.map(c =>
+    `${TYPE[c.type].name} ${MULT_LABEL[c.from]}→<b class="m-tag m-${mkey(c.to)}">${MULT_LABEL[c.to]}</b>`).join("、");
+  const okCount = oks.filter(Boolean).length;
+  const box = $("q-answer");
+  box.hidden = false;
+  box.innerHTML =
+    `<div class="verdict ${ok ? "ok" : "ng"}">${ok ? "せいかい！" : near || (okCount && okCount * 2 >= oks.length) ? "おしい！" : "ざんねん…"}</div>` +
+    (near ? `<div class="ex-note">メガシンカした すがただよ</div>` : "") +
+    // タイプと、特性で変わった倍率（同じ相性のポケモンは同じタイプなので1回だけ）
+    `<div class="ex-why"><span class="ex-types">${typeIcons(mons[0].types)}</span>` +
+    `<span>${mons[0].types.map(id => TYPE[id].name).join("/")}　${changeText(mons[0])}</span></div>` +
+    `<div class="ex-list">${fams.map(g =>
+      `<span class="ex-mon${hitFamilies.has(g.family) ? " hit" : ""}"><b>${g.names.join("・")}</b><small>${g.abs.join("／")}</small></span>`
+    ).join("")}</div>`;
+  return ok;
+}
+
 function checkAnswer() {
   const q = state.q;
   state.checked = true;
@@ -1420,6 +1766,13 @@ function checkAnswer() {
     renderPalette();
     updateMainBtn();
     celebrate(ok);
+    return;
+  }
+  if (q.mode === "ex") {
+    celebrate(checkEx());
+    $("btn-main").textContent = state.index + 1 >= questionCount() ? "結果を見る" : "次の問題へ";
+    renderPalette();
+    updateMainBtn();
     return;
   }
   if (q.mode === "board") {
@@ -1536,7 +1889,12 @@ function renderLamps() {
 
 // 星の数：満点3、6割以上2、1問でも正解1
 const starCount = rate => rate === 1 ? 3 : rate >= 0.6 ? 2 : rate > 0 ? 1 : 0;
-const bestStars = {};   // レベル名 → 最高の星（ページを開いているあいだだけ）
+// レベル名 → 最高の星。この端末のブラウザ（localStorage）に保存する。どこにも送らない
+const STARS_KEY = "typeQuiz.bestStars";
+const bestStars = (() => {
+  try { return JSON.parse(localStorage.getItem(STARS_KEY)) || {}; } catch { return {}; }
+})();
+const saveStars = () => { try { localStorage.setItem(STARS_KEY, JSON.stringify(bestStars)); } catch {} };
 const STAR_SVG = `<svg viewBox="0 0 24 24"><path stroke-width="1.2" stroke-linejoin="round" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`;
 
 function showPraise(text, sub, streak) {
@@ -1596,6 +1954,7 @@ function showResult() {
   const prev = bestStars[state.level.name] ?? -1;
   $("r-best").hidden = !(stars > prev && stars > 0);
   bestStars[state.level.name] = Math.max(prev, stars);
+  saveStars();
   updateLevelStars();
 
   show("result");
@@ -1630,6 +1989,7 @@ $("quit-yes").addEventListener("click", () => { $("quit-modal").hidden = true; s
 $("quit-modal").addEventListener("click", e => { if (e.target.id === "quit-modal") $("quit-modal").hidden = true; });
 
 renderLevels();
+updateLevelStars();   // 保存してある星を表示
 </script>
 </body>
 </html>
