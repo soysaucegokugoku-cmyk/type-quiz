@@ -319,7 +319,7 @@
   .modal-btns button { flex: 1; margin: 0; padding: 12px; font-size: 15px; }
   .main-btn.danger { background: var(--ng); }
 
-  /* LV11：答えない ×4・×2 の段（小さく1行） */
+  /* LV12：答えない ×4・×2 の段（小さく1行） */
   .reveal-row {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
     padding: 3px 6px; border-radius: 10px; background: #f1f3f8; min-height: 34px;
@@ -531,7 +531,7 @@
   .combo.bump { animation: pop .4s ease-out; }
   .lamps.many { gap: 4px; }
   #app .lamps.many i { width: 12px; height: 12px; }
-  /* LV11・MAX：アイコン一覧のタイプ名を出さない（ここまで来たら色と記号で分かるので、高さを節約） */
+  /* LV12・MAX：アイコン一覧のタイプ名を出さない（ここまで来たら色と記号で分かるので、高さを節約） */
   body.no-labels .palette .chip .label { display: none; }
   body.no-labels .palette { row-gap: 6px; }
   /* MAX：仕分けボードに置いたアイコンもタイプ名なし。段を低くする */
@@ -884,6 +884,11 @@ const TEMPLATES = {
       key: `dualWeak:${a}:${b}`,
     };
   },
+  // 複合タイプの相手に こうかばつぐん（×4・×2）の技を全部答える（ヒントなし）
+  dualWeakAll: () => ({
+    ...TEMPLATES.dualWeak(),
+    text: `この相手に ${EM[2]} の技は？`,
+  }),
   // EX：特性込みの相性表を見て、ポケモンの名前を答える
   exGuess: () => {
     const p = pick(EX_PATTERNS);
@@ -1186,7 +1191,8 @@ const LEVELS = [
   { name: "LV8", group: "複合こうげき", title: "複合タイプは かけ算で決まる", desc: "2つのタイプを持つ相手には、それぞれの倍率をかけ算するだけ。「×2 × ×2 = 4倍」！ タイプごとの倍率を見ながら、ボタンで答えよう。", templates: ["dualMult"], breakdown: true },
   { name: "LV9", group: "複合こうげき", title: "頭の中で かけ算してみよう", desc: "技は 複合タイプの相手に何倍？ 今度はタイプごとの倍率が出ないよ。1つずつ思い出して、頭の中でかけ算しよう。", templates: ["dualMult"] },
   { name: "LV10", group: "複合こうげき", title: "4倍弱点を見抜こう", desc: "複合タイプの相手に 4倍で効く技はどれ？ ×2 の技はヒントで入っているよ。両方のタイプに抜群な技を探そう！", templates: ["dualWeak"], holeGroups: [4] },
-  { name: "LV11", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。×4・×2 の弱点は最初から入っているので、相性表の全体を見ながら考えよう。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
+  { name: "LV11", group: "複合こうげき", title: "弱点を全部見抜こう", desc: "複合タイプの相手に こうかばつぐんの技を、×4 と ×2 に分けて全部答えよう。ヒントはなし。クリアできたら 複合こうげきは ばっちり！", templates: ["dualWeakAll"], holeGroups: [4, 2], minAnswers: 2 },
+  { name: "LV12", group: "複合ぼうぎょ", title: "耐性と無効を使いこなそう", desc: "複合タイプの自分が いまひとつ・こうかなし で受けられる技を、×½・×¼・×0 に分けて答えよう。答えるのは最大4つ。×4・×2 の弱点は最初から入っているので、相性表の全体を見ながら考えよう。", templates: ["dualResist"], maxHoles: 4, minAnswers: 2, noLabels: true },
   { name: "LV MAX", group: "複合ぼうぎょ", title: "腕試し！ 全部の相性を仕分けよう", desc: "複合タイプの相手に、技を ×4・×2・×½・×¼・×0 へ全部仕分ける最難関。クリアできたら相性マスター！", templates: ["dualAll"], board: [4, 2, 0.5, 0.25, 0], questions: 10, noLabels: true }, // MAXの問題数は保留中（いまは10問のまま）
   { name: "EX", group: "複合ぼうぎょ", title: "おまけ！ 相性からポケモンを当てよう", desc: "MAXクリア者向けのおまけ。特性で相性が変わったポケモンの名前を、当てはまる系統の数だけ答えよう（最大4匹）。同じ系統は1匹まで。メガシンカは「メガフシギバナ」のように入力してね（地方名・フォルム名はなくてもOK）。", templates: ["exGuess"] },
 ];
@@ -1481,7 +1487,7 @@ function boardRowInner(m) {
   return placed.map(id => chipHTML(id)).join("") + `<div class="bslot"></div>`.repeat(empties);
 }
 
-// 答えない段（LV11の ×4・×2）を小さく1行で。show=true なら正解のタイプを入れる
+// 答えない段（LV12の ×4・×2）を小さく1行で。show=true なら正解のタイプを入れる
 function revealHTML(q, show) {
   if (!q.reveal) return "";
   return `<div class="reveal-row">` + q.reveal.map(g =>
@@ -1500,7 +1506,7 @@ const MULT_ORDER = [4, 2, 0.5, 0.25, 0];
 const sortByMult = (ids, multOf) => [...ids].sort((a, b) =>
   (MULT_ORDER.indexOf(multOf(a)) - MULT_ORDER.indexOf(multOf(b))) || (ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
 
-// ヒントとして画面に見えているタイプ（最初から入っている穴＋LV11の ×4・×2 の段）
+// ヒントとして画面に見えているタイプ（最初から入っている穴＋LV12の ×4・×2 の段）
 const hintTypes = () => [...state.q.prefilled, ...(state.q.reveal || []).flatMap(g => g.answers)];
 
 function placedTypes() {
@@ -1898,7 +1904,12 @@ const starCount = rate => rate === 1 ? 3 : rate >= 0.6 ? 2 : rate > 0 ? 1 : 0;
 // レベル名 → 最高の星。この端末のブラウザ（localStorage）に保存する。どこにも送らない
 const STARS_KEY = "typeQuiz.bestStars";
 const bestStars = (() => {
-  try { return JSON.parse(localStorage.getItem(STARS_KEY)) || {}; } catch { return {}; }
+  try {
+    const s = JSON.parse(localStorage.getItem(STARS_KEY)) || {};
+    // 2026-12：LV11（複合タイプの弱点を全部）を追加して、旧LV11を LV12 に繰り下げた。古い記録を引っ越す
+    if (!s._v) { if ("LV11" in s) { s.LV12 = s.LV11; delete s.LV11; } s._v = 2; }
+    return s;
+  } catch { return {}; }
 })();
 const saveStars = () => { try { localStorage.setItem(STARS_KEY, JSON.stringify(bestStars)); } catch {} };
 const STAR_SVG = `<svg viewBox="0 0 24 24"><path stroke-width="1.2" stroke-linejoin="round" d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`;
