@@ -969,7 +969,7 @@ const EX_ABILITY = {
   // 抜群の技（×2以上）を0.75倍にする
   フィルター: { se: 0.75 }, ハードロック: { se: 0.75 }, プリズムアーマー: { se: 0.75 },
 };
-// [名前, すがた, タイプ, 特性, 系統]
+// [名前, すがた, タイプ, 特性, 系統, 別の呼び方（これでも正解）]
 // 系統：同じ系統（進化前・進化後・メガシンカ）は1問で2匹以上答えられない。省略すると名前（メガ・Zを除く）
 const EX_MONS = [
   // じめん無効
@@ -991,9 +991,9 @@ const EX_MONS = [
   ["ラティアス", "", "dragon psychic", "ふゆう"], ["メガラティアス", "", "dragon psychic", "ふゆう"],
   ["ラティオス", "", "dragon psychic", "ふゆう"], ["メガラティオス", "", "dragon psychic", "ふゆう"],
   ["マスキッパ", "", "grass", "ふゆう"],
-  ["ロトム", "", "electric ghost", "ふゆう"], ["ヒートロトム", "", "electric fire", "ふゆう", "ロトム"],
-  ["ウォッシュロトム", "", "electric water", "ふゆう", "ロトム"], ["フロストロトム", "", "electric ice", "ふゆう", "ロトム"],
-  ["カットロトム", "", "electric grass", "ふゆう", "ロトム"],
+  ["ロトム", "", "electric ghost", "ふゆう"], ["ヒートロトム", "", "electric fire", "ふゆう", "ロトム", "ロトム"],
+  ["ウォッシュロトム", "", "electric water", "ふゆう", "ロトム", "ロトム"], ["フロストロトム", "", "electric ice", "ふゆう", "ロトム", "ロトム"],
+  ["カットロトム", "", "electric grass", "ふゆう", "ロトム", "ロトム"],
   ["ギラティナ", "オリジン", "ghost dragon", "ふゆう"],
   ["シビルドン", "", "electric", "ふゆう"], ["シビシラス", "", "electric", "ふゆう", "シビルドン"],
   ["シビビール", "", "electric", "ふゆう", "シビルドン"], ["メガシビルドン", "", "electric", "うなぎのぼり"],
@@ -1134,7 +1134,7 @@ const EX_NAME_FAMILY = new Map();
 // 同じ相性になるポケモンを1つの問題（パターン）にまとめる。特性で何も変わらないポケモンは外す
 const EX_PATTERNS = (() => {
   const map = new Map();
-  for (const [n, f, t, ab, fam] of EX_MONS) {
+  for (const [n, f, t, ab, fam, alias] of EX_MONS) {
     const types = t.split(" ");
     const base = exBaseMults(types);
     const mults = { ...base };
@@ -1147,6 +1147,7 @@ const EX_PATTERNS = (() => {
     const family = exFamily(n, fam);
     // すがた違いは、地方名・フォルム名がなくても正解（「ラッタ」「ネクロズマ」だけでもOK）
     const keys = f ? [normName(n), normName(n) + fn, fn + normName(n)] : [normName(n)];
+    if (alias) keys.push(normName(alias));   // ヒートロトム → 「ロトム」でもOK
     keys.forEach(k => EX_NAME_FAMILY.set(k, family));
     const changes = ALL_IDS.filter(a => mults[a] !== base[a]).map(a => ({ type: a, from: base[a], to: mults[a] }));
     if (!changes.length) continue;
